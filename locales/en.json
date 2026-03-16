@@ -1,0 +1,13 @@
+{
+    "desc": "Lume: Automatic brightness and contrast correction",
+    "h_line": "",
+    "h_neg": "",
+    "h_log": "",
+    "h_pow": "",
+    "h_exp": "",
+    "h_input": "Path to the input image",
+    "h_out": "Path to the output image",
+    "err_not_found": "Error: File '{}' not found.",
+    "info_proc": "Processing: {}...",
+    "done": "Done! Saved to: {}"
+}
