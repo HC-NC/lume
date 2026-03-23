@@ -14,7 +14,7 @@ from tqdm import tqdm
 # Глобально отключаем предупреждения о нехватке геопривязки
 warnings.filterwarnings('ignore', category=NotGeoreferencedWarning)
 
-VERSION = "0.5.2"
+VERSION = "0.6.0"
 
 # Отключаем стандартную горячую клавишу 's' в matplotlib
 if 's' in plt.rcParams['keymap.save']:
