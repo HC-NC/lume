@@ -13,7 +13,7 @@ from tqdm import tqdm
 
 warnings.filterwarnings('ignore', category=NotGeoreferencedWarning)
 
-VERSION = "0.6.0"
+VERSION = "1.0.0"
 
 if 's' in plt.rcParams['keymap.save']:
     plt.rcParams['keymap.save'].remove('s')
@@ -75,17 +75,16 @@ def apply_transform(data, method, params):
         return np.clip(alpha * data + beta, 0, 255)
     return data
 
-def save_image_logic(input_path, output_path, method, params):
+def save_image_logic(input_path, output_path, method, params, pos=None):
     try:
         with rasterio.Env(GDAL_PAM_ENABLED='NO'):
             with rasterio.open(input_path) as src:
                 profile = src.profile.copy()
-                # Полностью игнорируем метаданные ГИС
-                profile.update(crs=None, transform=None, nodata=None)
-                
                 data = src.read()
                 processed = np.zeros_like(data)
-                for i in range(src.count):
+
+                for i in tqdm(range(src.count), desc=f"-> {os.path.basename(input_path)[:15]}",
+                              position=pos, leave=False, bar_format='{l_bar}{bar}| {n_fmt}/{total_fmt}'):
                     processed[i] = apply_transform(data[i], method, params)
                 
                 with rasterio.open(output_path, 'w', **profile) as dst:
@@ -97,13 +96,8 @@ def save_image_logic(input_path, output_path, method, params):
 def process_worker(task_data):
     input_path, output_path, method, params, pos = task_data
     try:
-        with rasterio.open(input_path) as src:
-            pbar = tqdm(total=src.count, desc=f"-> {os.path.basename(input_path)[:15]}", 
-                        position=pos, leave=False, bar_format='{l_bar}{bar}| {n_fmt}/{total_fmt}')
-            res, msg = save_image_logic(input_path, output_path, method, params)
-            pbar.update(src.count)
-            pbar.close()
-            return res, msg
+        res, msg = save_image_logic(input_path, output_path, method, params, pos)
+        return res, msg
     except Exception as e:
         return False, str(e)
 
@@ -213,9 +207,8 @@ class LumeApp:
 
         fig.canvas.mpl_connect('key_press_event', on_key)
 
-        # Динамическое формирование подсказки
         if method == 'none':
-            nav_info = self.__loc_txt['h_view_nav'] # Только навигация
+            nav_info = self.__loc_txt['h_view_nav'] 
         else:
             nav_info = f"{self.__loc_txt['h_view_nav']} | S: {self.__loc_txt['h_save_key']}"
 
@@ -237,7 +230,6 @@ class LumeApp:
                 print(f"Language set to {args.lang}.")
             return
 
-        # Поддержка масок файлов (Glob)
         expanded_input = []
         for pattern in args.input:
             matches = glob.glob(pattern)

@@ -145,7 +145,7 @@ class TestLumeComprehensive(unittest.TestCase):
         result = lume.process_worker(task)
         
         self.assertEqual(result, (True, "success"))
-        mock_save_logic.assert_called_with("in.jpg", "out.jpg", "log", {"base": 10})
+        mock_save_logic.assert_called_with("in.jpg", "out.jpg", "log", {"base": 10}, 0)
 
     def test_glob_expansion(self):
         """Checking the logic of expanding file masks (using the logic inside run as an example)."""
