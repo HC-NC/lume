@@ -24,7 +24,7 @@ python lume.py --help
 ```
 
 ### Compiled Executable (Windows)
-1. Download `lume.exe`.
+1. [Download `lume.exe`](https://github.com/HC-NC/lume/releases/latest).
 2. (Optional) Add the folder containing `lume.exe` to your System PATH to run it from any directory.
 
 ## 🚀 Quick Start
