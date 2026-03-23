@@ -11,12 +11,10 @@ from rasterio.errors import NotGeoreferencedWarning
 from multiprocessing import Pool, cpu_count, freeze_support
 from tqdm import tqdm
 
-# Глобально отключаем предупреждения о нехватке геопривязки
 warnings.filterwarnings('ignore', category=NotGeoreferencedWarning)
 
 VERSION = "0.6.0"
 
-# Отключаем стандартную горячую клавишу 's' в matplotlib
 if 's' in plt.rcParams['keymap.save']:
     plt.rcParams['keymap.save'].remove('s')
 
@@ -51,8 +49,6 @@ def get_langs():
     locales_dir = resource_path("locales")
     if not os.path.exists(locales_dir): return ['en']
     return [f.split('.')[0] for f in os.listdir(locales_dir) if f.endswith('.json')]
-
-# --- Математическое ядро ---
 
 def apply_transform(data, method, params):
     data = data.astype(np.float32)
