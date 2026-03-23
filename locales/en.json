@@ -7,7 +7,7 @@
     "h_pow": "Gamma correction (power-law)",
     "h_exp": "Exponential transformation",
     "h_view": "Batch image viewer (originals)",
-    "h_input": "Input image(s) list",
+    "h_input": "Input image(s) list or glob pattern (e.g. *.jpg)",
     "h_out": "Output path (valid for single file only)",
     "h_prev": "Enable interactive preview mode",
     "h_auto": "Enable automatic normalization",

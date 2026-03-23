@@ -2,20 +2,25 @@ import argparse
 import json
 import os
 import sys
+import glob
+import warnings
 import rasterio
 import numpy as np
 import matplotlib.pyplot as plt
+from rasterio.errors import NotGeoreferencedWarning
 from multiprocessing import Pool, cpu_count, freeze_support
 from tqdm import tqdm
 
-VERSION = "0.5.0"
+# Глобально отключаем предупреждения о нехватке геопривязки
+warnings.filterwarnings('ignore', category=NotGeoreferencedWarning)
 
-# Отключаем стандартную горячую клавишу 's' в matplotlib, чтобы она не конфликтовала с нашим сохранением
+VERSION = "0.5.2"
+
+# Отключаем стандартную горячую клавишу 's' в matplotlib
 if 's' in plt.rcParams['keymap.save']:
     plt.rcParams['keymap.save'].remove('s')
 
 def resource_path(relative_path):
-    """Определяет путь к ресурсам для корректной работы PyInstaller."""
     if hasattr(sys, '_MEIPASS'):
         return os.path.join(sys._MEIPASS, relative_path)
     return os.path.join(os.path.abspath("."), relative_path)
@@ -50,10 +55,7 @@ def get_langs():
 # --- Математическое ядро ---
 
 def apply_transform(data, method, params):
-    """Применяет выбранное математическое преобразование к каналу изображения."""
     data = data.astype(np.float32)
-    
-    # Автоматическая нормализация (Contrast Stretching)
     if params.get('auto'):
         p2, p98 = np.percentile(data, (2, 98))
         data = np.clip((data - p2) * (255.0 / (p98 - p2 + 1e-5)), 0, 255)
@@ -78,13 +80,11 @@ def apply_transform(data, method, params):
     return data
 
 def save_image_logic(input_path, output_path, method, params):
-    """Открывает, обрабатывает и сохраняет файл, игнорируя метаданные привязки."""
     try:
-        # GDAL_PAM_ENABLED='NO' предотвращает создание .aux.xml файлов
         with rasterio.Env(GDAL_PAM_ENABLED='NO'):
             with rasterio.open(input_path) as src:
                 profile = src.profile.copy()
-                # Удаляем данные о привязке, чтобы избежать ошибок и лишних файлов
+                # Полностью игнорируем метаданные ГИС
                 profile.update(crs=None, transform=None, nodata=None)
                 
                 data = src.read()
@@ -99,7 +99,6 @@ def save_image_logic(input_path, output_path, method, params):
         return False, str(e)
 
 def process_worker(task_data):
-    """Воркер для многопроцессорной обработки с прогресс-баром."""
     input_path, output_path, method, params, pos = task_data
     try:
         with rasterio.open(input_path) as src:
@@ -146,7 +145,6 @@ class LumeApp:
             p.add_argument('-a', '--auto', action='store_true', help=self.__loc_txt['h_auto'])
             p.add_argument('-s', '--save', action='store_true', help=self.__loc_txt['h_save_conf'])
 
-        # Команды
         add_common(subparsers.add_parser('fast', help=self.__loc_txt['h_fast']))
         
         line = subparsers.add_parser('line', help=self.__loc_txt['h_line'])
@@ -175,7 +173,6 @@ class LumeApp:
         cf.add_argument('-l', '--lang', choices=get_langs(), help=self.__loc_txt['h_lang'])
 
     def show_viewer(self, file_list, method, params, manual_output=None):
-        """Интерактивное окно просмотра с навигацией и сохранением."""
         idx = [0]
         fig, ax = plt.subplots(figsize=(10, 7))
         plt.subplots_adjust(bottom=0.2)
@@ -188,7 +185,6 @@ class LumeApp:
             with rasterio.open(path) as src:
                 ch = [1, 2, 3] if src.count >= 3 else [1]
                 data = src.read(ch)
-                
                 if method != 'none':
                     proc = np.zeros_like(data, dtype=np.float32)
                     for i in range(len(ch)):
@@ -220,9 +216,16 @@ class LumeApp:
             update_plot()
 
         fig.canvas.mpl_connect('key_press_event', on_key)
-        nav_info = f"{self.__loc_txt['h_view_nav']} | S: {self.__loc_txt['h_save_key']}"
+
+        # Динамическое формирование подсказки
+        if method == 'none':
+            nav_info = self.__loc_txt['h_view_nav'] # Только навигация
+        else:
+            nav_info = f"{self.__loc_txt['h_view_nav']} | S: {self.__loc_txt['h_save_key']}"
+
         fig.text(0.5, 0.05, nav_info, ha='center', color='blue', fontsize=10, fontweight='bold')
         update_plot()
+        plt.tight_layout();
         plt.show()
 
     def run(self):
@@ -235,8 +238,18 @@ class LumeApp:
             if args.lang:
                 self.__conf['lang'] = args.lang
                 save_config(self.__conf)
-                print(f"Language set to {args.lang}. Please restart.")
+                print(f"Language set to {args.lang}.")
             return
+
+        # Поддержка масок файлов (Glob)
+        expanded_input = []
+        for pattern in args.input:
+            matches = glob.glob(pattern)
+            if matches:
+                expanded_input.extend(matches)
+            else:
+                expanded_input.append(pattern)
+        args.input = expanded_input
 
         if args.command == 'view':
             self.show_viewer(args.input, 'none', {})
@@ -252,7 +265,6 @@ class LumeApp:
                 self.__conf['fast_cmd'] = method
                 self.__conf['fast_params'] = params
                 save_config(self.__conf)
-                print("Parameters saved to config.")
 
         if getattr(args, 'preview', False):
             self.show_viewer(args.input, method, params, manual_output=args.output)
@@ -269,7 +281,6 @@ class LumeApp:
 
         if not tasks: return
 
-        print(self.__loc_txt['info_proc'].format(len(tasks)))
         with Pool(processes=min(len(tasks), cpu_count())) as pool:
             results = list(tqdm(pool.imap(process_worker, tasks), total=len(tasks), desc="Total progress", position=0))
 
